@@ -1,5 +1,13 @@
+# ограничиваем размер логов, чтобы они не переполнили диск
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   frontend:
+    logging: *logging
     build:
       context: frontend
     env_file:
@@ -8,6 +16,7 @@ services:
       - frontend:/app/frontend/dist
 
   mongo:
+    logging: *logging
     image: mongo
     restart: always
     environment:
@@ -16,11 +25,12 @@ services:
     volumes:
       - db:/data/db
     ports:
-      - 27018:27017
+      - 127.0.0.1:27018:27017
     networks:
       - internal
 
   backend:
+    logging: *logging
     restart: always
     build:
       context: backend
@@ -30,13 +40,14 @@ services:
       - ./backend/src:/app/src
       - public:/app/src/public
     ports:
-      - 3000:3000
+      - 127.0.0.1:3000:3000
     networks:
       - internal
     depends_on:
       - mongo
 
   server:
+    logging: *logging
     build:
       context: nginx
     ports:

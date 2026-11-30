@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, rename } from 'fs'
+import { existsSync, mkdirSync, renameSync } from 'fs'
 import { basename, join } from 'path'
+import BadRequestError from '../errors/bad-request-error'
 
 function movingFile(imagePath: string, from: string, to: string) {
     const fileName = basename(imagePath)
@@ -7,15 +8,15 @@ function movingFile(imagePath: string, from: string, to: string) {
     const imagePathPermanent = join(to, fileName)
 
     mkdirSync(to, { recursive: true })
-    if (!existsSync(imagePathTemp)) {
-        throw new Error('Ошибка при сохранении файла')
+
+    if (existsSync(imagePathTemp)) {
+        renameSync(imagePathTemp, imagePathPermanent)
+        return
     }
 
-    rename(imagePathTemp, imagePathPermanent, (err) => {
-        if (err) {
-            throw new Error('Ошибка при сохранении файла')
-        }
-    })
+    if (!existsSync(imagePathPermanent)) {
+        throw new BadRequestError('Ошибка при сохранении файла')
+    }
 }
 
 export default movingFile

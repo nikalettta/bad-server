@@ -53,16 +53,31 @@ class Api {
                   )
     }
 
-    protected async request<T>(endpoint: string, options: RequestInit) {
-        try {
-            const res = await fetch(`${this.baseUrl}${endpoint}`, {
-                ...this.options,
-                ...options,
-            })
-            return await this.handleResponse<T>(res)
-        } catch (error) {
-            return Promise.reject(error)
+    // Для изменяющих запросов добавляет CSRF-токен
+    private async withCsrfToken(options: RequestInit): Promise<RequestInit> {
+        const method = options.method?.toUpperCase() ?? 'GET'
+        if (method === 'GET') return options
+
+        const response = await fetch(`${this.baseUrl}/auth/csrf-token`, {
+            credentials: 'include',
+        })
+        const { csrfToken } = await this.handleResponse<{ csrfToken: string }>(
+            response
+        )
+
+        return {
+            ...options,
+            credentials: 'include',
+            headers: { ...options.headers, 'X-CSRF-Token': csrfToken },
         }
+    }
+
+    protected async request<T>(endpoint: string, options: RequestInit) {
+        const res = await fetch(`${this.baseUrl}${endpoint}`, {
+            ...this.options,
+            ...(await this.withCsrfToken(options)),
+        })
+        return this.handleResponse<T>(res)
     }
 
     private refreshToken = () => {
@@ -78,7 +93,7 @@ class Api {
     ) => {
         try {
             return await this.request<T>(endpoint, options)
-        } catch (error) {
+        } catch {
             const refreshData = await this.refreshToken()
             if (!refreshData.success) {
                 return Promise.reject(refreshData)

@@ -1,6 +1,6 @@
 import { unlink } from 'fs'
 import mongoose, { Document } from 'mongoose'
-import { join } from 'path'
+import resolvePublicPath from '../utils/resolvePublicPath'
 
 export interface IFile {
     fileName: string
@@ -13,6 +13,15 @@ export interface IProduct extends Document {
     category: string
     description: string
     price: number
+}
+
+function removeImage(fileName: string) {
+    const filePath = resolvePublicPath(fileName)
+    if (!filePath) return
+
+    unlink(filePath, (err) => {
+        if (err) console.log(err.message)
+    })
 }
 
 const cardsSchema = new mongoose.Schema<IProduct>(
@@ -48,24 +57,20 @@ const cardsSchema = new mongoose.Schema<IProduct>(
 
 cardsSchema.index({ title: 'text' })
 
-// Можно лучше: удалять старое изображением перед обновлением сущности
 cardsSchema.pre('findOneAndUpdate', async function deleteOldImage() {
     // @ts-ignore
     const updateImage = this.getUpdate().$set?.image
     const docToUpdate = await this.model.findOne(this.getQuery())
-    if (updateImage && docToUpdate) {
-        unlink(
-            join(__dirname, `../public/${docToUpdate.image.fileName}`),
-            (err) => console.log(err)
-        )
+    const oldFileName = docToUpdate?.image?.fileName
+    if (updateImage && oldFileName && oldFileName !== updateImage.fileName) {
+        removeImage(oldFileName)
     }
 })
 
-// Можно лучше: удалять файл с изображением после удаление сущности
 cardsSchema.post('findOneAndDelete', async (doc: IProduct) => {
-    unlink(join(__dirname, `../public/${doc.image.fileName}`), (err) =>
-        console.log(err)
-    )
+    if (doc?.image?.fileName) {
+        removeImage(doc.image.fileName)
+    }
 })
 
 export default mongoose.model<IProduct>('product', cardsSchema)

@@ -1,8 +1,17 @@
 import { Router } from 'express'
 import { uploadFile } from '../controllers/upload'
+import { roleGuardMiddleware } from '../middlewares/auth'
 import fileMiddleware from '../middlewares/file'
+import validateImage from '../middlewares/validate-image'
+import { Role } from '../models/user'
 
 const uploadRouter = Router()
-uploadRouter.post('/', fileMiddleware.single('file'), uploadFile)
+uploadRouter.post(
+    '/',
+    roleGuardMiddleware(Role.Admin),
+    fileMiddleware.single('file'),
+    validateImage,
+    uploadFile
+)
 
 export default uploadRouter

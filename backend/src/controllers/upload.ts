@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express'
 import { constants } from 'http2'
 import BadRequestError from '../errors/bad-request-error'
+import { sanitizeText } from '../utils/sanitize'
 
 export const uploadFile = async (
     req: Request,
@@ -16,11 +17,9 @@ export const uploadFile = async (
             : `/${req.file?.filename}`
         return res.status(constants.HTTP_STATUS_CREATED).send({
             fileName,
-            originalName: req.file?.originalname,
+            originalName: sanitizeText(req.file.originalname),
         })
     } catch (error) {
         return next(error)
     }
 }
-
-export default {}
